@@ -19,6 +19,10 @@
 
 #if JUCE_WINDOWS
 extern "C" __declspec (dllimport) int __stdcall SetConsoleOutputCP (unsigned int);
+extern "C" __declspec (dllimport) wchar_t* __stdcall GetCommandLineW();
+extern "C" __declspec (dllimport) wchar_t** __stdcall CommandLineToArgvW (const wchar_t*, int*);
+extern "C" __declspec (dllimport) void* __stdcall LocalFree (void*);
+ #pragma comment(lib, "shell32.lib")
 #endif
 
 namespace
@@ -37,7 +41,8 @@ void printUsage()
         "  --scale <倍率>             画像の倍率（初期値 1）\n"
         "  --details                  詳細の枠を開いて撮る\n"
         "  --set <key>=<値>           パラメータを指定（複数可。vcabdn_render と同じ）\n"
-        "  --event <秒>:<key>=<値>    その時刻にパラメータを変える（複数可。画面のスイッチも動く）\n";
+        "  --event <秒>:<key>=<値>    その時刻にパラメータを変える（複数可。画面のスイッチも動く）\n"
+        "  --click <秒>:<ボタンの文字> その時刻に画面のボタンを押す（複数可。例: 3:学習開始）\n";
 }
 
 // 名前が text のボタンを、子の中から探す
@@ -91,11 +96,29 @@ int main (int argc, char* argv[])
     double at = 6.0;
     float scale = 1.0f;
     bool openDetails = false;
-    juce::StringArray sets, eventArgs;
+    juce::StringArray sets, eventArgs, clickArgs;
+    // 引数（Windows では日本語のボタン名やファイル名のため、UTF-16 のコマンドラインから読む）
+    juce::StringArray args;
+#if JUCE_WINDOWS
+    juce::ignoreUnused (argv);
+    {
+        int n = 0;
+        if (auto** w = CommandLineToArgvW (GetCommandLineW(), &n))
+        {
+            for (int k = 0; k < n; ++k)
+                args.add (juce::String (w[k]));
+            LocalFree (w);
+        }
+        argc = args.size();
+    }
+#else
+    for (int k = 0; k < argc; ++k)
+        args.add (juce::String (juce::CharPointer_UTF8 (argv[k])));
+#endif
     for (int i = 1; i < argc; ++i)
     {
-        const juce::String a { juce::CharPointer_UTF8 (argv[i]) };
-        auto next = [&]() -> juce::String { return i + 1 < argc ? juce::String (juce::CharPointer_UTF8 (argv[++i])) : juce::String(); };
+        const juce::String a = args[i];
+        auto next = [&]() -> juce::String { return i + 1 < argc ? args[++i] : juce::String(); };
         if (a == "--in") inPath = next();
         else if (a == "--out") outPath = next();
         else if (a == "--at") at = next().getDoubleValue();
@@ -105,6 +128,7 @@ int main (int argc, char* argv[])
         else if (a == "--details") openDetails = true;
         else if (a == "--set") sets.add (next());
         else if (a == "--event") eventArgs.add (next());
+        else if (a == "--click") clickArgs.add (next());
         else { printUsage(); return a == "--help" ? 0 : 1; }
     }
     const bool frameMode = framesPath.isNotEmpty();
@@ -135,6 +159,11 @@ int main (int argc, char* argv[])
         events.push_back ({ static_cast<int> (e.upToFirstOccurrenceOf (":", false, false).getDoubleValue() * sr),
                             e.fromFirstOccurrenceOf (":", false, false) });
     std::sort (events.begin(), events.end(), [] (const Event& a, const Event& b) { return a.sample < b.sample; });
+    std::vector<Event> clicks;
+    for (const auto& c : clickArgs)
+        clicks.push_back ({ static_cast<int> (c.upToFirstOccurrenceOf (":", false, false).getDoubleValue() * sr),
+                            c.fromFirstOccurrenceOf (":", false, false) });
+    std::sort (clicks.begin(), clicks.end(), [] (const Event& a, const Event& b) { return a.sample < b.sample; });
 
     constexpr int block = 128;
     VcabDenoiseProcessor processor;
@@ -164,13 +193,23 @@ int main (int argc, char* argv[])
     juce::AudioBuffer<float> buffer (2, block);
     juce::AudioBuffer<float> output (1, frameMode ? total : 0);
     juce::MidiBuffer midi;
-    size_t nextEvent = 0;
+    size_t nextEvent = 0, nextClick = 0;
     int sinceTick = 0, frameIndex = 0;
     for (int pos = 0; pos < total; pos += block)
     {
         for (; nextEvent < events.size() && events[nextEvent].sample <= pos; ++nextEvent)
             if (! applySetting (processor, events[nextEvent].setting))
                 return 1;
+        for (; nextClick < clicks.size() && clicks[nextClick].sample <= pos; ++nextClick)
+        {
+            auto* b = findButton (*editor, clicks[nextClick].setting);
+            if (b == nullptr)
+            {
+                std::cerr << "ボタンがありません: " << clicks[nextClick].setting << "\n";
+                return 1;
+            }
+            b->triggerClick();
+        }
         const int n = juce::jmin (block, total - pos);
         for (int ch = 0; ch < 2; ++ch)
             buffer.copyFrom (ch, 0, source, 0, pos, n);

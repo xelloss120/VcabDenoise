@@ -580,7 +580,7 @@ cmake --build build --config Release --target VcabDenoise_VST3 VcabDenoise_Stand
     `Dsp/TonalTracker`: 狭帯域ノイズ。`Dsp/VoiceDetector`: RNNoise の声の判定（VoiChanAlgoBox から）。`Dsp/Fft.h`: 実数の FFT（pffft を包んだもの。単精度のまま受け渡す。FFT に渡す配列は `AlignedFloats`）。`Dsp/MathConstants.h`: 円周率と、dB と自然対数の換算。
 - `Source/Plugin/` JUCE のプラグイン（PluginProcessor、PluginEditor、MonitorView、LookAndFeel。画面の色と文字の大きさは EditorStyle.h にまとめる）。
 - `Source/Standalone/` EXE 版の外枠（VoiChanAlgoBox と同じもの。JUCE の外枠をコピーして日本語化）。
-- `Tools/Render/` 開発用の WAV 処理ツール（vcabdn_render）。`Tools/Shot/` 開発用の画面の撮影ツール（vcabdn_shot。WAV を実際の時間の速さで流しながら、プラグインの画面を PNG に書き出す。README の画像はこれで撮る）。`Tools/Regression/` 評価のスクリプト。`Tools/Common/` 2 つのツールで共通の WAV の書き出し。
+- `Tools/Render/` 開発用の WAV 処理ツール（vcabdn_render）。`Tools/Shot/` 開発用の画面の撮影ツール（vcabdn_shot。WAV を実際の時間の速さで流しながら、プラグインの画面を PNG に書き出す。README の画像はこれで撮る。紹介動画用に連番の撮影と途中の設定の切り替えができ、`--click 秒:ボタンの文字` で指定した時刻に画面のボタンを押せる（2026-11-29））。`Tools/Regression/` 評価のスクリプト。`Tools/Common/` 2 つのツールで共通の WAV の書き出し。
 - `Resources/` アイコン（Icon.png と、小さい表示用に線と文字を太くした IconSmall.png）。`Tools/Icon/make_icon.py` で作る。
 
 ### 確かめ方
