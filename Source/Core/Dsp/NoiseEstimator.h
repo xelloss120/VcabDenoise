@@ -83,6 +83,11 @@ private:
     static constexpr double kLearnWaitSeconds = 1.0;    // 学習を押してから覚え始めるまで
     static constexpr double kOutlierStartSeconds = 5.0; // 起動直後、外れ値の扱いをしない長さ（「声なし」の音を覚えた時間で数える）
     static constexpr float kOutlier = 10.0f;            // 見積もりよりこれだけ（10dB）大きい区画は、ごく弱くしか使わず、この倍率で頭打ちにする
+    static constexpr double kLongMinWindow = 20.0;      // 揺れの大きい音を覚えないための、長い最小値を探す長さ（秒）
+    static constexpr float kSteadyAbove = 3.98f;        // 長い最小値よりこれだけ（6dB）大きい区画は、揺れが小さいときだけ覚える
+    static constexpr float kSteadyShort = 3.98f;        // 揺れが小さい = ならした大きさが直近 1.6 秒の最小値の 6dB 以内
+    static constexpr double kSteadyScoreSeconds = 2.0;  // 揺れの小ささの点数をならす時間（秒）
+    static constexpr float kSteadyRelease = 0.5f;       // 点数がこれ以上なら、見積もりより 10dB 以上大きくても外れ値として扱わない
     static constexpr float kSilentLevel = 1.0e-6f;      // -120dBFS より小さいサンプルが quietLength 続いたら、無音とみなす
     static constexpr float kTiny = 1.0e-20f;
     static constexpr int kCountLimit = 1 << 30;         // フレームの数を数える変数の上限（あふれないように）
@@ -111,6 +116,13 @@ private:
     std::vector<float> vadEst;
     int vadDelay = 1, vadOutlierStart = 1, vadPos = 0, vadFilled = 0, vadUpdates = 0, vadSinceUpdate = 0, vadStuckFrames = 1, vadNeedSamples = 0;
     double vadSlowCoeff = 0.01, vadStuckCoeff = 0.01;
+    std::vector<std::vector<float>> vadSmoothQueue; // vadQueue と同じ時刻の、ならした大きさ
+    // 長い最小値（揺れの大きい音を覚えないための床）
+    int longSubLength = 1, longCount = 0, longIndex = 0, longFilled = 0;
+    std::vector<float> longSub, longMin, longPast;
+    std::vector<std::vector<float>> longMins;
+    std::vector<float> steadyScore; // 区画ごとの揺れの小ささの点数（0〜1）
+    float steadyCoeff = 0.01f;
 
     // 学習
     bool learnActive = false, learnedValid = false;

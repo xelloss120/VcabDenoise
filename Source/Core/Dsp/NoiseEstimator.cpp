@@ -22,8 +22,17 @@ void NoiseEstimator::prepare (int bins, double frameRate, double sampleRate, int
     mins.assign (kSubWindows, std::vector<float> (c, 0.0f));
     pastMin.assign (c, 0.0f);
 
+    longSubLength = std::max (1, static_cast<int> (std::lround (kLongMinWindow / kSubWindows * frameRate)));
+    longSub.assign (c, 0.0f);
+    longMin.assign (c, 0.0f);
+    longMins.assign (kSubWindows, std::vector<float> (c, 0.0f));
+    longPast.assign (c, 0.0f);
+    steadyScore.assign (c, 0.0f);
+    steadyCoeff = static_cast<float> (1.0 - std::exp (-1.0 / (frameRate * kSteadyScoreSeconds)));
+
     vadDelay = std::max (1, static_cast<int> (std::ceil (kVadDelaySeconds * frameRate)));
     vadQueue.assign (static_cast<size_t> (vadDelay), std::vector<float> (c, 0.0f));
+    vadSmoothQueue.assign (static_cast<size_t> (vadDelay), std::vector<float> (c, 0.0f));
     vadEst.assign (c, 0.0f);
     vadSlowCoeff = 1.0 - std::exp (-1.0 / (frameRate * 0.4));  // 声のない間は、約 0.4 秒でならして追う
     vadOutlierStart = std::max (vadDelay, static_cast<int> (std::lround (kOutlierStartSeconds * frameRate)));
@@ -46,6 +55,11 @@ void NoiseEstimator::reset()
     quietRun = validRun = 0;
     std::fill (subMin.begin(), subMin.end(), std::numeric_limits<float>::max());
     std::fill (pastMin.begin(), pastMin.end(), std::numeric_limits<float>::max());
+    longCount = longIndex = longFilled = 0;
+    std::fill (longSub.begin(), longSub.end(), std::numeric_limits<float>::max());
+    std::fill (longPast.begin(), longPast.end(), std::numeric_limits<float>::max());
+    std::fill (longMin.begin(), longMin.end(), 0.0f);
+    std::fill (steadyScore.begin(), steadyScore.end(), 0.0f);
     std::fill (autoMin.begin(), autoMin.end(), 0.0f); // 最初の見積もりができるまでは下げない
     vadPos = vadFilled = vadUpdates = vadSinceUpdate = 0;
     std::fill (vadEst.begin(), vadEst.end(), 0.0f);
@@ -61,6 +75,23 @@ void NoiseEstimator::trackMinimum (const float* power)
         subMin[i] = std::min (subMin[i], smooth[i]);
         // 埋まった区切りの最小値は、区切りが替わるときにまとめて求めておく（フレームごとに 8 つを見直さない。最小値なので値は同じ）
         autoMin[i] = std::min (subMin[i], pastMin[i]) * bias;
+        longSub[i] = std::min (longSub[i], smooth[i]);
+        longMin[i] = std::min (longSub[i], longPast[i]) * bias;
+        // 揺れの小ささの点数（直近の約 kSteadyScoreSeconds 秒のうち、揺れが小さかったフレームの割合）
+        steadyScore[i] += steadyCoeff * ((smooth[i] * bias <= autoMin[i] * kSteadyShort ? 1.0f : 0.0f) - steadyScore[i]);
+    }
+    // 長い最小値（息が続く間も、息の合間の床を覚えておく）。作りは短い最小値と同じ
+    if (++longCount >= longSubLength)
+    {
+        longMins[static_cast<size_t> (longIndex)] = longSub;
+        longIndex = (longIndex + 1) % kSubWindows;
+        longFilled = std::min (longFilled + 1, kSubWindows);
+        std::fill (longSub.begin(), longSub.end(), std::numeric_limits<float>::max());
+        std::fill (longPast.begin(), longPast.end(), std::numeric_limits<float>::max());
+        for (int u = 0; u < longFilled; ++u)
+            for (int k = 0; k < channels; ++k)
+                longPast[static_cast<size_t> (k)] = std::min (longPast[static_cast<size_t> (k)], longMins[static_cast<size_t> (u)][static_cast<size_t> (k)]);
+        longCount = 0;
     }
     first = false;
     if (++subCount >= subLength)
@@ -92,6 +123,7 @@ void NoiseEstimator::push (const float* power, int voiceQuiet)
     // 自動（声の判定）: vadDelay フレーム前の大きさを、その前後がずっと「声なし」と確かめられたときだけ使う
     {
         auto& slot = vadQueue[static_cast<size_t> (vadPos)];
+        auto& slotSmooth = vadSmoothQueue[static_cast<size_t> (vadPos)];
         if (vadFilled >= vadDelay && voiceQuiet >= vadNeedSamples)
         {
             // 最初は平均（早く落ち着くように）、その後は約 0.4 秒でならす
@@ -105,9 +137,18 @@ void NoiseEstimator::push (const float* power, int voiceQuiet)
             for (int k = 0; k < channels; ++k)
             {
                 const auto i = static_cast<size_t> (k);
+                // 揺れの大きい音（荒い息など）は覚えない（2026-11-30）: 長い最小値（床）より kSteadyAbove 以上大きく、
+                // しかも直近 1.6 秒の最小値からも kSteadyShort 以上大きい（ならした大きさで比べる）区画は使わない。
+                // 息は「声なし」と判定され、その弱い所から見積もりが段々に上がって、声の高い帯域を下げ続けていた。
+                // 本当にノイズが大きくなったときは、揺れが小さいので直近の最小値がすぐ追いつき、後者の条件で覚える
+                if (guardOutliers && slot[i] > longMin[i] * kSteadyAbove && slotSmooth[i] * bias > autoMin[i] * kSteadyShort)
+                    continue;
                 double ak = a;
                 float target = slot[i];
-                if (guardOutliers && slot[i] > vadEst[i] * kOutlier)
+                // ただし、揺れの小さい音が続いているときは外れ値として扱わない（2026-11-30）: 小さな音が 6 秒ほど続いた後に
+                // 本当のノイズが来ると、外れ値として 1 秒に約 2dB でしか追えず、数十秒ほとんど抑制しなかった（起動直後に実地で起きた）。
+                // 一瞬の大きな音（笑い声・物音）は揺れが大きいので、今までどおり外れ値として扱う
+                if (guardOutliers && slot[i] > vadEst[i] * kOutlier && steadyScore[i] < kSteadyRelease)
                 {
                     ak *= 0.02;
                     target = vadEst[i] * kOutlier;
@@ -129,7 +170,10 @@ void NoiseEstimator::push (const float* power, int voiceQuiet)
             }
         }
         for (int k = 0; k < channels; ++k)
+        {
             slot[static_cast<size_t> (k)] = std::max (power[k], kTiny);
+            slotSmooth[static_cast<size_t> (k)] = smooth[static_cast<size_t> (k)];
+        }
         vadPos = (vadPos + 1) % vadDelay;
         vadFilled = std::min (vadFilled + 1, vadDelay);
     }
