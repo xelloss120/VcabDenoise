@@ -71,10 +71,10 @@ public:
 
     juce::AudioProcessorValueTreeState& state() { return apvts; }
     void resetAllParameters(); // すべての設定値を初期値に戻す（入力チャンネルは戻さない）
-    vcab::ParamValues currentParams() const;
+    vcab::denoise::ParamValues currentParams() const;
 
     // 画面用
-    vcab::EngineMeters& meters() { return engine.meters; }
+    vcab::denoise::EngineMeters& meters() { return engine.meters; }
     void requestLearning (bool start) { engine.requestLearning (start); }
     void requestClearLearned() { engine.requestClearLearned(); }
     AnalysisFifo inputAnalysis, outputAnalysis;
@@ -89,10 +89,10 @@ private:
     void mixToMono (const juce::AudioBuffer<float>& buffer, int start, int n, int choice); // 入力チャンネルの設定に従って mono に書く
 
     juce::AudioProcessorValueTreeState apvts;
-    std::array<std::atomic<float>*, vcab::kNumParams> raw {};
+    std::array<std::atomic<float>*, vcab::denoise::kNumParams> raw {};
     juce::RangedAudioParameter* bypassParam = nullptr;
 
-    vcab::Engine engine;
+    vcab::denoise::Engine engine;
     std::vector<float> mono;
 
     // 入力チャンネルの自動選択（VcabShift と同じ形）

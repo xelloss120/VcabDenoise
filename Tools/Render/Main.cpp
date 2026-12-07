@@ -52,7 +52,7 @@ void printUsage()
 
 void printParams()
 {
-    for (const auto& s : vcab::paramSpecs())
+    for (const auto& s : vcab::denoise::paramSpecs())
     {
         std::cout << s.key << "  [" << s.minValue << " .. " << s.maxValue << "]  初期値 " << s.defaultValue;
         if (! s.choices.empty())
@@ -75,7 +75,7 @@ int selfTest()
     for (const int taps : { 128, 512, 2048, 4096 })
     {
         const int block = 128, fade = std::max (block, taps / 4); // フェードは塊の倍数（Engine と同じ）
-        vcab::FadingFir fir;
+        vcab::denoise::FadingFir fir;
         fir.prepare (taps, block, fade);
         const int total = taps * 12;
         std::vector<float> x (static_cast<size_t> (total));
@@ -158,7 +158,7 @@ int main (int argc, char* argv[])
     double learnFrom = -1, learnTo = -1;
     bool printNoiseCurve = false, printNotches = false, realtime = false, reprepare = false;
     juce::String tracePath;
-    vcab::ParamValues params;
+    vcab::denoise::ParamValues params;
     struct Change
     {
         double at;
@@ -221,14 +221,14 @@ int main (int argc, char* argv[])
                 return 1;
             const auto kv = next();
             const auto key = kv.upToFirstOccurrenceOf ("=", false, false).toStdString();
-            const int index = vcab::findParamByKey (key);
+            const int index = vcab::denoise::findParamByKey (key);
             if (index < 0)
             {
                 std::cerr << "知らないパラメータ: " << key << "（--list で一覧）\n";
                 return 1;
             }
             // 範囲の外の値は、黙って丸めずに止める（評価の条件が知らないうちに変わらないように）
-            const auto& sp = vcab::spec (static_cast<vcab::P> (index));
+            const auto& sp = vcab::denoise::spec (static_cast<vcab::denoise::P> (index));
             double parsed = 0;
             if (! kv.contains ("=") || ! number (kv.fromFirstOccurrenceOf ("=", false, false), parsed))
                 return 1;
@@ -286,7 +286,7 @@ int main (int argc, char* argv[])
     }
     std::vector<float*> shadowPtr (shadows.size());
 
-    vcab::Engine engine;
+    vcab::denoise::Engine engine;
     engine.setShadowCount (static_cast<int> (shadows.size()));
     if (reprepare)
     {
@@ -355,8 +355,8 @@ int main (int argc, char* argv[])
     std::cout << "処理: " << total / sr << " 秒の音を " << seconds << " 秒で（実時間の " << juce::String (100.0 * seconds / (total / sr), 2) << "%）\n";
 
     if (printNoiseCurve)
-        for (int i = 0; i < vcab::EngineMeters::kNoiseCurvePoints; i += 8)
-            std::cout << juce::roundToInt (vcab::EngineMeters::noiseCurveHz (i)) << "Hz " << juce::String (engine.meters.noiseCurveDb[static_cast<size_t> (i)].load(), 1) << "dB\n";
+        for (int i = 0; i < vcab::denoise::EngineMeters::kNoiseCurvePoints; i += 8)
+            std::cout << juce::roundToInt (vcab::denoise::EngineMeters::noiseCurveHz (i)) << "Hz " << juce::String (engine.meters.noiseCurveDb[static_cast<size_t> (i)].load(), 1) << "dB\n";
 
     if (saveLearnedPath.isNotEmpty())
     {

@@ -9,7 +9,7 @@
 #include <thread>
 #include <vector>
 
-namespace vcab
+namespace vcab::denoise
 {
 
 // サンプルレートの変換（カイザー窓の sinc。途切れなく流す形）。
@@ -80,4 +80,4 @@ private:
     std::atomic<bool> stopWorker { false };
 };
 
-} // namespace vcab
+} // namespace vcab::denoise

@@ -589,6 +589,7 @@ cmake --build build --config Release --target VcabDenoise_VST3 VcabDenoise_Stand
 ### 構成
 
 - `Source/Core/` 処理の部品（JUCE に依存しない）。
+  - 名前空間は `vcab::denoise`（2026-12-03。VcabOne が単体 4 つの Core をまとめて使うので、`Engine`・`Params` などの名前がぶつからないように分けた。音は変わらない）。
   - `Params.*`: パラメータの唯一の定義（キー、名前、範囲、初期値、選択肢、説明文、灰色にする条件）。
   - `Engine.*`: 全体の処理（2 の図のとおり）。分析の間隔と FIR の塊は 128 の倍数にそろえ、区切って処理する。
     特性から最小位相の FIR を作ってかける一式（`FirPath`）を、短い側・中くらいの側・長い側・抑制ノイズ試聴で共通に使う。

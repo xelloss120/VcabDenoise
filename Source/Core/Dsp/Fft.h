@@ -16,7 +16,7 @@
 #include <cstddef>
 #include <memory>
 
-namespace vcab
+namespace vcab::denoise
 {
 
 // SIMD 用にそろえた場所に置く、単精度の配列（pffft に渡す配列はこれにする）
@@ -94,4 +94,4 @@ private:
     AlignedFloats work;
 };
 
-} // namespace vcab
+} // namespace vcab::denoise

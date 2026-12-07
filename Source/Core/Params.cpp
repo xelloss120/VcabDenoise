@@ -2,7 +2,7 @@
 
 #include <cassert>
 
-namespace vcab
+namespace vcab::denoise
 {
 
 namespace
@@ -143,4 +143,4 @@ ParamValues::ParamValues()
         v[static_cast<size_t> (p.id)] = p.defaultValue;
 }
 
-} // namespace vcab
+} // namespace vcab::denoise

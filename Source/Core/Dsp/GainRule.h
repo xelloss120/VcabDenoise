@@ -25,7 +25,7 @@
 
 #include <vector>
 
-namespace vcab
+namespace vcab::denoise
 {
 
 struct GainSettings
@@ -86,4 +86,4 @@ private:
     int holdFrames = 10;
 };
 
-} // namespace vcab
+} // namespace vcab::denoise

@@ -9,7 +9,7 @@
  #define VCAB_FIR_SSE 1
 #endif
 
-namespace vcab
+namespace vcab::denoise
 {
 
 void FadingFir::prepare (int taps, int blockSize, int fade)
@@ -226,4 +226,4 @@ void FadingFir::endBlock()
     }
 }
 
-} // namespace vcab
+} // namespace vcab::denoise

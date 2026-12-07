@@ -11,7 +11,7 @@
 
 #include <vector>
 
-namespace vcab
+namespace vcab::denoise
 {
 
 class MinPhaseDesigner
@@ -32,4 +32,4 @@ private:
     std::vector<double> taperWindow; // taps = size / 2 のときの taperAt（prepare で作る）
 };
 
-} // namespace vcab
+} // namespace vcab::denoise

@@ -6,7 +6,7 @@
 #include <array>
 #include <cmath>
 
-namespace vcab
+namespace vcab::denoise
 {
 
 namespace
@@ -346,4 +346,4 @@ void GainRule::protectOnset (const float* power, const float* noise)
     }
 }
 
-} // namespace vcab
+} // namespace vcab::denoise

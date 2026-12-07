@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace vcab
+namespace vcab::denoise
 {
 
 namespace
@@ -377,4 +377,4 @@ void TonalTracker::addShape (const Notch* n, int count, const double* freqs, int
     }
 }
 
-} // namespace vcab
+} // namespace vcab::denoise

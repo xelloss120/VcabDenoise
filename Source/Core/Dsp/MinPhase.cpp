@@ -4,7 +4,7 @@
 
 #include <cmath>
 
-namespace vcab
+namespace vcab::denoise
 {
 
 void MinPhaseDesigner::prepare (int size)
@@ -71,4 +71,4 @@ double MinPhaseDesigner::taperAt (int i, int taper)
     return 0.5 + 0.5 * std::cos (kPi * (i + 1) / (taper + 1));
 }
 
-} // namespace vcab
+} // namespace vcab::denoise

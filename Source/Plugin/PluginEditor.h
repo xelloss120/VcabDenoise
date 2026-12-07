@@ -13,7 +13,7 @@
 // 1行分の操作（名前 + つまみ / スイッチ / 選択肢）
 struct ParamRow
 {
-    vcab::P id;
+    vcab::denoise::P id;
     std::unique_ptr<juce::Label> label;
     std::unique_ptr<juce::Slider> slider;
     std::unique_ptr<juce::ToggleButton> toggle;
@@ -60,10 +60,10 @@ public:
 
 private:
     void timerCallback() override;
-    ParamRow& addRow (vcab::P id, juce::Component& parent);
-    ParamRow& row (vcab::P id);
+    ParamRow& addRow (vcab::denoise::P id, juce::Component& parent);
+    ParamRow& row (vcab::denoise::P id);
     // 詳細の枠の中に、見出しと項目を並べる。項目の下の余り（extraRows 行分）を返す
-    juce::Rectangle<int> layoutDetailBox (juce::Rectangle<int> area, const char* title, const std::vector<vcab::P>& ids, int extraRows, int labelWidth);
+    juce::Rectangle<int> layoutDetailBox (juce::Rectangle<int> area, const char* title, const std::vector<vcab::denoise::P>& ids, int extraRows, int labelWidth);
     void layoutDetails();
     void setDetailsOpen (bool open);
     // 確認の窓を出し、okText の側が押されたら onOk を呼ぶ（その前に画面が閉じられていたら呼ばない）

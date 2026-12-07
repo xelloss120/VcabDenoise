@@ -95,14 +95,14 @@ void MonitorView::paint (juce::Graphics& g)
     g.setFont (juce::FontOptions (17.0f));
     const auto p = processor.currentParams();
     auto& m = processor.meters();
-    const bool showGain = ! p.on (vcab::P::bypass); // バイパスのときは抑制していないので、抑制量は出さない
+    const bool showGain = ! p.on (vcab::denoise::P::bypass); // バイパスのときは抑制していないので、抑制量は出さない
     drawGrid (g, area);
     drawNotchBands (g, area);
     drawSpectrum (g, area, input, kInputColour);
     drawSpectrum (g, area, output, kOutputColour);
     if (showGain)
         drawGainCurve (g, area);
-    if (p.on (vcab::P::showNoiseEstimate) && m.noiseCurveValid.load())
+    if (p.on (vcab::denoise::P::showNoiseEstimate) && m.noiseCurveValid.load())
         drawNoiseEstimate (g, area, p.learnedMode());
     drawNotchMarkers (g, area);
     drawLegend (g, area, showGain);
@@ -190,11 +190,11 @@ void MonitorView::drawGainCurve (juce::Graphics& g, juce::Rectangle<float> area)
     // 抑制量（薄い赤の塗り）: グラフの上の端（0dB）から、下げている量だけ下へ垂らす。目盛りはスペクトルと同じ（入力と出力の差と比べられる）
     auto& m = processor.meters();
     juce::Path fill;
-    fill.startNewSubPath (xForHz (vcab::EngineMeters::noiseCurveHz (0), area), area.getY());
+    fill.startNewSubPath (xForHz (vcab::denoise::EngineMeters::noiseCurveHz (0), area), area.getY());
     juce::Path line;
-    for (int i = 0; i < vcab::EngineMeters::kNoiseCurvePoints; ++i)
+    for (int i = 0; i < vcab::denoise::EngineMeters::kNoiseCurvePoints; ++i)
     {
-        const float x = xForHz (vcab::EngineMeters::noiseCurveHz (i), area);
+        const float x = xForHz (vcab::denoise::EngineMeters::noiseCurveHz (i), area);
         const float y = yForDb (maxDb + std::max (m.gainCurveDb[static_cast<size_t> (i)].load(), minDb - maxDb), area);
         fill.lineTo (x, y);
         if (i == 0) line.startNewSubPath (x, y);
@@ -216,9 +216,9 @@ void MonitorView::drawNoiseEstimate (juce::Graphics& g, juce::Rectangle<float> a
     auto& m = processor.meters();
     const float offset = 10.0f * std::log10 (6.0f / fftSize) - 2.5f;
     juce::Path path;
-    for (int i = 0; i < vcab::EngineMeters::kNoiseCurvePoints; ++i)
+    for (int i = 0; i < vcab::denoise::EngineMeters::kNoiseCurvePoints; ++i)
     {
-        const float x = xForHz (vcab::EngineMeters::noiseCurveHz (i), area);
+        const float x = xForHz (vcab::denoise::EngineMeters::noiseCurveHz (i), area);
         const float y = yForDb (m.noiseCurveDb[static_cast<size_t> (i)].load() + offset, area);
         if (i == 0) path.startNewSubPath (x, y);
         else path.lineTo (x, y);
@@ -243,10 +243,10 @@ void MonitorView::drawNotchMarkers (juce::Graphics& g, juce::Rectangle<float> ar
     auto& m = processor.meters();
     g.setColour (kNotchColour);
     const int count = m.notchCount.load();
-    std::array<float, vcab::TonalTracker::kMaxNotches> xs {};
+    std::array<float, vcab::denoise::TonalTracker::kMaxNotches> xs {};
     for (int i = 0; i < count; ++i)
         xs[static_cast<size_t> (i)] = xForHz (m.notchHz[static_cast<size_t> (i)].load(), area);
-    std::array<int, vcab::TonalTracker::kMaxNotches> order {};
+    std::array<int, vcab::denoise::TonalTracker::kMaxNotches> order {};
     for (int i = 0; i < count; ++i)
         order[static_cast<size_t> (i)] = i;
     std::sort (order.begin(), order.begin() + count, [&xs] (int a, int b) { return xs[static_cast<size_t> (a)] < xs[static_cast<size_t> (b)]; });

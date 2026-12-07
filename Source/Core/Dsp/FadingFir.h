@@ -18,7 +18,7 @@
 
 #include <vector>
 
-namespace vcab
+namespace vcab::denoise
 {
 
 class FadingFir
@@ -59,4 +59,4 @@ private:
     bool hasPending = false;
 };
 
-} // namespace vcab
+} // namespace vcab::denoise

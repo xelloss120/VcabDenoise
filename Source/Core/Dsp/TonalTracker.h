@@ -21,7 +21,7 @@
 #include <array>
 #include <vector>
 
-namespace vcab
+namespace vcab::denoise
 {
 
 // 調整項目（ほかの値は TonalTracker.cpp の定数）
@@ -88,4 +88,4 @@ private:
     std::array<Track, kMaxTracks> tracks {};
 };
 
-} // namespace vcab
+} // namespace vcab::denoise

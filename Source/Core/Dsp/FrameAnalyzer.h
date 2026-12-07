@@ -8,7 +8,7 @@
 #include <cmath>
 #include <vector>
 
-namespace vcab
+namespace vcab::denoise
 {
 
 class FrameAnalyzer
@@ -109,4 +109,4 @@ private:
     std::vector<float> ring, power;
 };
 
-} // namespace vcab
+} // namespace vcab::denoise

@@ -13,7 +13,7 @@
  #define VCAB_HAS_SSE_DENORMAL_CONTROL 1
 #endif
 
-namespace vcab
+namespace vcab::denoise
 {
 
 namespace
@@ -277,4 +277,4 @@ void VoiceDetector::process (const float* data, int n)
     }
 }
 
-} // namespace vcab
+} // namespace vcab::denoise

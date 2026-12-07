@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-namespace vcab
+namespace vcab::denoise
 {
 
 // パラメータの番号（ホストのオートメーションの一覧もこの順番）。Params.cpp の表もこの順番に並べる。
@@ -97,4 +97,4 @@ struct ParamValues
     bool learnedMode() const noexcept { return static_cast<NoiseMode> (index (P::noiseMode)) == NoiseMode::learned; } // ノイズ推定が「学習固定」
 };
 
-} // namespace vcab
+} // namespace vcab::denoise

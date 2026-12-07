@@ -14,9 +14,9 @@ constexpr int kStripRow = 30;
 constexpr int kPanelRow = 27; // 詳細の枠の 1 行
 
 // つまみに刻みを付ける（パラメータ自体は刻みなしでホストに伝えているため、画面の側でだけ付ける）
-void withStep (juce::Slider& slider, vcab::P id)
+void withStep (juce::Slider& slider, vcab::denoise::P id)
 {
-    const auto& s = vcab::spec (id);
+    const auto& s = vcab::denoise::spec (id);
     if (s.step <= 0)
         return;
     auto range = slider.getNormalisableRange();
@@ -24,11 +24,11 @@ void withStep (juce::Slider& slider, vcab::P id)
     slider.setNormalisableRange (range);
 }
 
-using vcab::P;
+using vcab::denoise::P;
 
-const std::vector<vcab::P> kReductionDetails { P::strength, P::attackMs, P::releaseMs, P::onsetProtect };
-const std::vector<vcab::P> kNoiseDetails { P::rnnThreshold, P::showNoiseEstimate };
-const std::vector<vcab::P> kTonalDetails { P::tonalSensitivity, P::tonalCount, P::tonalMaxDepth, P::tonalActivateSec };
+const std::vector<vcab::denoise::P> kReductionDetails { P::strength, P::attackMs, P::releaseMs, P::onsetProtect };
+const std::vector<vcab::denoise::P> kNoiseDetails { P::rnnThreshold, P::showNoiseEstimate };
+const std::vector<vcab::denoise::P> kTonalDetails { P::tonalSensitivity, P::tonalCount, P::tonalMaxDepth, P::tonalActivateSec };
 
 // 学習ボタンの説明（後ろに今の状態を足して出す）
 constexpr const char* kLearnTip = "押してから、もう一度押すまでのノイズを覚えます。その間は静かにしていて下さい（押してから約 1 秒は覚えずに待ちます）。"
@@ -42,7 +42,7 @@ void styleLabel (juce::Label& l)
     l.setMinimumHorizontalScale (1.0f);
 }
 
-bool inDetails (vcab::P id)
+bool inDetails (vcab::denoise::P id)
 {
     for (const auto* list : { &kReductionDetails, &kNoiseDetails, &kTonalDetails })
         for (auto x : *list)
@@ -77,7 +77,7 @@ VcabDenoiseEditor::VcabDenoiseEditor (VcabDenoiseProcessor& p)
     addAndMakeVisible (monitor);
     addChildComponent (details);
 
-    for (const auto& s : vcab::paramSpecs())
+    for (const auto& s : vcab::denoise::paramSpecs())
         addRow (s.id, inDetails (s.id) ? static_cast<juce::Component&> (details) : static_cast<juce::Component&> (*this));
 
     auto setupButton = [this] (juce::TextButton& b, const char* text, const char* tip, juce::Component& parent)
@@ -126,8 +126,8 @@ VcabDenoiseEditor::VcabDenoiseEditor (VcabDenoiseProcessor& p)
         parent.addAndMakeVisible (l);
     };
     setupLabel (learnStatus, details, nullptr, "学習の状態。");
-    setupLabel (reductionLabel, *this, "抑制量上限", vcab::paramDescription (P::maxReduction));
-    setupLabel (estimateLabel, *this, "ノイズ推定", vcab::paramDescription (P::noiseMode));
+    setupLabel (reductionLabel, *this, "抑制量上限", vcab::denoise::paramDescription (P::maxReduction));
+    setupLabel (estimateLabel, *this, "ノイズ推定", vcab::denoise::paramDescription (P::noiseMode));
 
     // 上の段と操作部の行は、いつも出す（ふだんの画面に出す主な項目）
     for (auto id : { P::inputChannel, P::bypass, P::noiseOnly, P::maxReduction, P::noiseMode, P::tonalOn })
@@ -148,13 +148,13 @@ VcabDenoiseEditor::~VcabDenoiseEditor()
     setLookAndFeel (nullptr);
 }
 
-ParamRow& VcabDenoiseEditor::addRow (vcab::P id, juce::Component& parent)
+ParamRow& VcabDenoiseEditor::addRow (vcab::denoise::P id, juce::Component& parent)
 {
-    const auto& s = vcab::spec (id);
+    const auto& s = vcab::denoise::spec (id);
     auto r = std::make_unique<ParamRow>();
     r->id = id;
     const auto text = utf8 (s.name);
-    const auto description = utf8 (vcab::paramDescription (id));
+    const auto description = utf8 (vcab::denoise::paramDescription (id));
 
     r->label = std::make_unique<juce::Label> (juce::String(), text);
     r->label->setTooltip (description);
@@ -164,7 +164,7 @@ ParamRow& VcabDenoiseEditor::addRow (vcab::P id, juce::Component& parent)
     auto& apvts = processor.state();
     switch (s.type)
     {
-        case vcab::ParamType::floating:
+        case vcab::denoise::ParamType::floating:
             // 狭い所に置くので、スライダーと値を 1 本のバーにまとめる（バー全体をドラッグして値を変え、値はバーの中に出す）
             r->slider = std::make_unique<juce::Slider> (juce::Slider::LinearBar, juce::Slider::TextBoxLeft);
             r->slider->setTooltip (description);
@@ -172,14 +172,14 @@ ParamRow& VcabDenoiseEditor::addRow (vcab::P id, juce::Component& parent)
             r->sliderAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (apvts, s.key, *r->slider);
             withStep (*r->slider, id);
             break;
-        case vcab::ParamType::toggle:
+        case vcab::denoise::ParamType::toggle:
             r->inlineToggle = true; // 名前はスイッチの横に書く
             r->toggle = std::make_unique<juce::ToggleButton> (text);
             r->toggle->setTooltip (description);
             parent.addChildComponent (*r->toggle);
             r->buttonAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (apvts, s.key, *r->toggle);
             break;
-        case vcab::ParamType::choice:
+        case vcab::denoise::ParamType::choice:
             r->combo = std::make_unique<juce::ComboBox>();
             for (int index = 0; index < static_cast<int> (s.choices.size()); ++index)
                 r->combo->addItem (utf8 (s.choices[static_cast<size_t> (index)]), index + 1);
@@ -193,7 +193,7 @@ ParamRow& VcabDenoiseEditor::addRow (vcab::P id, juce::Component& parent)
     return *rows.back();
 }
 
-ParamRow& VcabDenoiseEditor::row (vcab::P id)
+ParamRow& VcabDenoiseEditor::row (vcab::denoise::P id)
 {
     for (auto& r : rows)
         if (r->id == id)
@@ -264,7 +264,7 @@ void VcabDenoiseEditor::resized()
     repaint();
 }
 
-juce::Rectangle<int> VcabDenoiseEditor::layoutDetailBox (juce::Rectangle<int> area, const char* title, const std::vector<vcab::P>& ids, int extraRows, int labelWidth)
+juce::Rectangle<int> VcabDenoiseEditor::layoutDetailBox (juce::Rectangle<int> area, const char* title, const std::vector<vcab::denoise::P>& ids, int extraRows, int labelWidth)
 {
     const int height = kPanelRow + static_cast<int> (ids.size() + static_cast<size_t> (extraRows)) * kPanelRow + 10;
     auto box = area.removeFromTop (height);
@@ -371,7 +371,7 @@ void VcabDenoiseEditor::updateEnabled()
 {
     const auto p = processor.currentParams();
     for (auto& r : rows)
-        r->setEnabled (vcab::paramEnabled (r->id, p));
+        r->setEnabled (vcab::denoise::paramEnabled (r->id, p));
 }
 
 void VcabDenoiseEditor::updateStatus()
@@ -427,8 +427,8 @@ void VcabDenoiseEditor::updateChoiceTooltips()
             continue;
         r->tooltipIndex = index;
         auto text = r->baseTooltip;
-        const auto& choices = vcab::spec (r->id).choices;
-        if (const char* d = vcab::choiceDescription (r->id, index); d != nullptr && index < static_cast<int> (choices.size()))
+        const auto& choices = vcab::denoise::spec (r->id).choices;
+        if (const char* d = vcab::denoise::choiceDescription (r->id, index); d != nullptr && index < static_cast<int> (choices.size()))
             text << "\n" << utf8 ("「") << utf8 (choices[static_cast<size_t> (index)]) << utf8 ("」") << utf8 (d);
         r->combo->setTooltip (text);
         r->label->setTooltip (text);

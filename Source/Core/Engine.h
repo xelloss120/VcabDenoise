@@ -36,7 +36,7 @@
 #include <mutex>
 #include <vector>
 
-namespace vcab
+namespace vcab::denoise
 {
 
 // 画面に出す値（音の処理のスレッドが書き、画面のスレッドが読む）
@@ -172,4 +172,4 @@ private:
     std::atomic<bool> hasPendingCurve { false }, curveDirty { false };
 };
 
-} // namespace vcab
+} // namespace vcab::denoise

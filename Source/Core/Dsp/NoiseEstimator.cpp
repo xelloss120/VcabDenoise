@@ -2,7 +2,7 @@
 
 #include <limits>
 
-namespace vcab
+namespace vcab::denoise
 {
 
 void NoiseEstimator::prepare (int bins, double frameRate, double sampleRate, int settleSamples)
@@ -252,4 +252,4 @@ void NoiseEstimator::finishCalibration()
     reset();
 }
 
-} // namespace vcab
+} // namespace vcab::denoise

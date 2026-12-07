@@ -6,7 +6,7 @@
 #include <cmath>
 #include <cstdint>
 
-namespace vcab
+namespace vcab::denoise
 {
 
 namespace
@@ -626,4 +626,4 @@ void Engine::updateLevelMeters (int n, double sumIn, double sumOut)
     smooth (meters.outputDb, sumOut / n);
 }
 
-} // namespace vcab
+} // namespace vcab::denoise

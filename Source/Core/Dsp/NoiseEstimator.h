@@ -20,7 +20,7 @@
 #include <cmath>
 #include <vector>
 
-namespace vcab
+namespace vcab::denoise
 {
 
 class NoiseEstimator
@@ -131,4 +131,4 @@ private:
     std::vector<float> learned;
 };
 
-} // namespace vcab
+} // namespace vcab::denoise

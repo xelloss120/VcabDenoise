@@ -10,7 +10,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout VcabDenoiseProcessor::create
 {
     juce::AudioProcessorValueTreeState::ParameterLayout layout;
 
-    for (const auto& s : vcab::paramSpecs())
+    for (const auto& s : vcab::denoise::paramSpecs())
     {
         const juce::ParameterID id { s.key, 1 };
         const auto name = utf8 (s.name);
@@ -18,7 +18,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout VcabDenoiseProcessor::create
 
         switch (s.type)
         {
-            case vcab::ParamType::floating:
+            case vcab::denoise::ParamType::floating:
             {
                 // ホストには刻みのない「連続した値」として伝える（刻みは画面のつまみの側でだけ付ける。VoiChanAlgoBox と同じ理由）
                 juce::NormalisableRange<float> range (s.minValue, s.maxValue);
@@ -40,20 +40,20 @@ juce::AudioProcessorValueTreeState::ParameterLayout VcabDenoiseProcessor::create
                 layout.add (std::make_unique<juce::AudioParameterFloat> (id, name, range, s.defaultValue, attributes));
                 break;
             }
-            case vcab::ParamType::toggle:
+            case vcab::denoise::ParamType::toggle:
             {
-                auto attributes = juce::AudioParameterBoolAttributes().withAutomatable (! vcab::isUiSetting (s.id));
+                auto attributes = juce::AudioParameterBoolAttributes().withAutomatable (! vcab::denoise::isUiSetting (s.id));
                 layout.add (std::make_unique<juce::AudioParameterBool> (id, name, s.defaultValue >= 0.5f, attributes));
                 break;
             }
-            case vcab::ParamType::choice:
+            case vcab::denoise::ParamType::choice:
             {
                 juce::StringArray items;
                 for (auto* c : s.choices)
                     items.add (utf8 (c));
                 // 選択肢が 1 つだけの選択式は作らない（JUCE の中で NaN になり、ホストが止まらなくなる。VoiChanAlgoBox で見つけた問題）
                 jassert (items.size() >= 2);
-                auto attributes = juce::AudioParameterChoiceAttributes().withAutomatable (! vcab::isUiSetting (s.id));
+                auto attributes = juce::AudioParameterChoiceAttributes().withAutomatable (! vcab::denoise::isUiSetting (s.id));
                 layout.add (std::make_unique<juce::AudioParameterChoice> (id, name, items, static_cast<int> (s.defaultValue), attributes));
                 break;
             }
@@ -69,9 +69,9 @@ VcabDenoiseProcessor::VcabDenoiseProcessor()
                           .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       apvts (*this, nullptr, "VcabDenoise", createLayout())
 {
-    for (const auto& s : vcab::paramSpecs())
+    for (const auto& s : vcab::denoise::paramSpecs())
         raw[static_cast<size_t> (s.id)] = apvts.getRawParameterValue (s.key);
-    bypassParam = apvts.getParameter (vcab::spec (vcab::P::bypass).key);
+    bypassParam = apvts.getParameter (vcab::denoise::spec (vcab::denoise::P::bypass).key);
 }
 
 bool VcabDenoiseProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
@@ -85,9 +85,9 @@ bool VcabDenoiseProcessor::isBusesLayoutSupported (const BusesLayout& layouts) c
     return inOk && outOk;
 }
 
-vcab::ParamValues VcabDenoiseProcessor::currentParams() const
+vcab::denoise::ParamValues VcabDenoiseProcessor::currentParams() const
 {
-    vcab::ParamValues p;
+    vcab::denoise::ParamValues p;
     for (size_t i = 0; i < raw.size(); ++i)
         p.v[i] = raw[i]->load();
     return p;
@@ -117,7 +117,7 @@ void VcabDenoiseProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     for (int start = 0; start < total; start += step)
     {
         const int n = std::min (step, total - start);
-        mixToMono (buffer, start, n, params.index (vcab::P::inputChannel));
+        mixToMono (buffer, start, n, params.index (vcab::denoise::P::inputChannel));
 
         inputAnalysis.push (mono.data(), n);
         engine.process (mono.data(), n, params);
@@ -207,7 +207,7 @@ void VcabDenoiseProcessor::resetAllParameters()
     // 入力チャンネルは環境（オーディオインターフェース）に合わせた設定なので、戻さない。学習したノイズも消さない
     for (auto* param : getParameters())
         if (auto* ranged = dynamic_cast<juce::RangedAudioParameter*> (param))
-            if (ranged->getParameterID() != vcab::spec (vcab::P::inputChannel).key)
+            if (ranged->getParameterID() != vcab::denoise::spec (vcab::denoise::P::inputChannel).key)
             {
                 // ホストに 1 回の操作として伝える（オートメーションの書き込みや元に戻すで、値が飛ばないように）
                 ranged->beginChangeGesture();
