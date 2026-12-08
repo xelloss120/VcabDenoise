@@ -9,6 +9,7 @@ namespace vcab::denoise
 namespace
 {
 constexpr int kFloorGap = 3;              // 山のすぐ隣は周りの平均に含めない（山の裾で平均が上がらないように）
+constexpr int kMinFloorBins = 4;          // 探す範囲の下の端の近くで、周りの平均に使う後ろ側の区画の最小の数
 constexpr double kHitRateSec = 0.5;       // 見えている割合を平均する時間
 constexpr double kMinHitRate = 0.7;       // 削り始めるのに要る、見えている割合
 constexpr double kForgetSeconds = 0.3;    // 削る前の山は、これだけ見えなければ忘れる
@@ -25,6 +26,12 @@ constexpr double kWidth2k = 70;                // 谷の幅（半値幅。2kHz �
 constexpr double kLowWidth = 20;               // kVoiceLowHz より低い谷の幅
 constexpr double kQuietDb = -96;               // これより小さい山は追いかけない（正弦波の振幅の dBFS）
 constexpr double kSmoothSec = 0.1;             // 山を探す前に、区画の大きさ（dB）を時間でならす時定数（2026-11-18）
+// 追いかけている山に当てはめる範囲（周波数の ±1.5%。ただし、区画の間を求める誤差やファンの回転の揺れの分として、少なくとも ±3Hz）。
+// 前は「±1.5 区画か ±1.5% の広いほう」で、低い所では広すぎ（125Hz で ±14%）、削っている低い谷が声の基音に当てはまって追いかけていた（2026-12-08）
+constexpr double kMatchRatio = 0.015, kMatchMinHz = 3;
+// 声がある間も、削っている谷の周波数を追いかけるのは、これより上だけ（下は声の基音や低い倍音に引っぱられるため。2026-12-08）。
+// 周波数が動く持続音（コイル鳴き 1.4〜2kHz など）は、これより上で、今までどおり追いかける
+constexpr double kVoicedFollowHz = 1000;
 // 声の倍音の列とみなすずれ（基音に対する割合）
 constexpr double kHarmonicTolerance = 0.08;
 
@@ -90,11 +97,17 @@ void TonalTracker::findPeaks (const std::vector<double>& mag, std::vector<double
     for (int k = 0; k <= half; ++k)
         pre[static_cast<size_t> (k + 1)] = pre[static_cast<size_t> (k)] + mag[static_cast<size_t> (k)];
 
+    const int kLow = std::max (3, static_cast<int> (kLowHz / binHz));
+    const int kHigh = std::min (half - 3, static_cast<int> (std::min (kHighHz, sr * 0.45) / binHz));
     const int floorHalf = std::max (kFloorGap + 2, static_cast<int> (std::lround (kNeighborHz / binHz)));
+    // 周りの平均は、前後を同じ数の区画でとる。前側が探す範囲の下の端（kLow）で足りないときは、後ろ側も同じ数に縮める（少なくとも kMinFloorBins）。
+    // 前は 0Hz の区画まで入れていて、前側は直流やローカットで落ちた小さい値ばかり、後ろ側は普通の高さになり、40〜120Hz で平均が 5〜9dB 下がって
+    // （感度 12dB が実質 3〜7dB）、ノイズの揺らぎの山を拾っていた（2026-12-08）。約 200Hz より上は前と同じ
     auto floorAt = [&] (int k)
     {
-        const int a0 = std::max (0, k - floorHalf), a1 = std::max (0, k - kFloorGap);
-        const int b0 = std::min (half + 1, k + kFloorGap + 1), b1 = std::min (half + 1, k + floorHalf + 1);
+        const int a0 = std::max (kLow, k - floorHalf), a1 = std::max (a0, k - kFloorGap);
+        const int nRight = std::min (std::max (a1 - a0, kMinFloorBins), floorHalf - kFloorGap); // clamp は下限が上限を超えると未定義なので使わない
+        const int b0 = std::min (half + 1, k + kFloorGap + 1), b1 = std::min (half + 1, b0 + nRight);
         const double sum = (pre[static_cast<size_t> (a1)] - pre[static_cast<size_t> (a0)])
                          + (pre[static_cast<size_t> (b1)] - pre[static_cast<size_t> (b0)]);
         const int count = (a1 - a0) + (b1 - b0);
@@ -102,8 +115,6 @@ void TonalTracker::findPeaks (const std::vector<double>& mag, std::vector<double
     };
 
     out.clear();
-    const int kLow = std::max (3, static_cast<int> (kLowHz / binHz));
-    const int kHigh = std::min (half - 3, static_cast<int> (std::min (kHighHz, sr * 0.45) / binHz));
     for (int k = kLow; k <= kHigh; ++k)
     {
         const double v = mag[static_cast<size_t> (k)];
@@ -207,7 +218,7 @@ void TonalTracker::updateTracks (bool voiced, const TonalSettings& s)
 
     for (const auto& c : candidates)
     {
-        // 今追いかけている山に、近い候補（±1.5 区画か ±1.5% の広いほう）を当てはめる
+        // 今追いかけている山に、近い候補（±1.5% か ±3Hz の広いほう）を当てはめる
         int best = -1;
         double bestDist = 1.0e9;
         for (int i = 0; i < static_cast<int> (tracks.size()); ++i)
@@ -216,7 +227,7 @@ void TonalTracker::updateTracks (bool voiced, const TonalSettings& s)
             if (! t.used || (t.left && voiced))
                 continue; // 飛んだ元の山は、声がある間は追いかけない（声の倍音に引っかかって残り続けないように）
             const double dist = std::abs (c.freq - t.freq);
-            if (dist < std::max (1.5 * binHz, 0.015 * t.freq) && dist < bestDist)
+            if (dist < std::max (kMatchMinHz, kMatchRatio * t.freq) && dist < bestDist)
             {
                 bestDist = dist;
                 best = i;
@@ -231,8 +242,8 @@ void TonalTracker::updateTracks (bool voiced, const TonalSettings& s)
             // 声の倍音と重なった候補でも、もう削っている山なら追いかけ続ける
             if (c.harmonic && ! t.active)
                 continue;
-            if (! voiced || t.active)
-                t.freq += 0.3 * (c.freq - t.freq); // 山の動きに合わせて、ゆっくり動かす（まだ削っていない山は、声がある間は動かさない）
+            if (! voiced || (t.active && t.freq >= kVoicedFollowHz))
+                t.freq += 0.3 * (c.freq - t.freq); // 山の動きに合わせて、ゆっくり動かす（まだ削っていない山と、削っている低い山は、声がある間は動かさない）
             if (! voiced)
                 t.prominence += 0.3 * (c.prominence - t.prominence); // 声がある間は深さを固定する
             if (! voiced || t.active)
